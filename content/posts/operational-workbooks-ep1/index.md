@@ -6,6 +6,7 @@ tags = ["Sentinel", "Workbooks", "Automation"]
 authors = ["Dylan Tenebruso"]
 description = "Build an operational Sentinel Workbook that sends selected event data to a Logic App playbook via ARM action, enabling one-click ticketing, enrichment, and response workflows."
 draft = false
+lastValidated = "2026-04-12"
 +++
 The right Workbook can make a world of difference in how you understand the data you're bringing into your workspace. I've built some pretty crap ones and have borne witness to works of art crafted with mission-driven care by clients. Personally, I think they may be one of the most overlooked features by teams getting into Sentinel, and I think I understand why.
 

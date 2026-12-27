@@ -2,6 +2,7 @@
   Override of Blowfish v3 layouts/_default/single.html
   Customization: full-width articles — max-w-prose / max-w-full -> max-w-fit
   on the header (#single_header), the body <section>, and .article-content.
+  Also renders a "Last validated" line from the lastValidated front matter param.
   Everything else is verbatim from the theme; re-check on Blowfish upgrades.
 */}}
 {{ define "main" }}
@@ -37,6 +38,12 @@
       <div class="mt-1 mb-6 text-base text-neutral-500 dark:text-neutral-400 print:hidden">
         {{ partial "article-meta/basic.html" (dict "context" . "scope" "single") }}
       </div>
+      {{ with .Params.lastValidated }}
+        {{ $validated := time.AsTime . }}
+        <div class="mb-6 text-sm text-neutral-500 dark:text-neutral-400">
+          Last validated: <time datetime="{{ $validated | time.Format "2006-01-02" }}">{{ partial "functions/date.html" $validated }}</time>
+        </div>
+      {{ end }}
       {{ if not (.Params.showAuthorBottom | default (site.Params.article.showAuthorBottom | default false)) }}
         {{ template "SingleAuthor" . }}
       {{ end }}

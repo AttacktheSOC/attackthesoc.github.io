@@ -6,6 +6,7 @@ tags = ["Defender XDR", "KQL", "Gap Analysis", "CAPs"]
 authors = ["Dylan Tenebruso"]
 description = "Conditional Access Policies serve as the frontline defenders of your Azure resources, but evolving business requirements can introduce unintended gaps. This article explores how to transform your high-level CAP strategy into actionable alerts using KQL, enabling detection and remediation of these vulnerabilities."
 draft = false
+lastValidated = "2026-12-13"
 +++
 Conditional Access Policies are the sentry standing at the gateway of your Azure resources. Every organization will have unique rules for the various needs of the business and the logic can get complicated very quickly.
 
@@ -55,11 +56,11 @@ let CAPTargetAdmins = IdentityInfo
 | where AssignedRoles has_any(privilegedRoles)// or isnotempty(PrivilegedEntraPimRoles)
 | distinct AccountDisplayName;
 SigninLogs
-| where Identity in (CAPTargetGroup, CAPTargetAdmins)
+| where Identity in (CAPTargetGroup) or Identity in (CAPTargetAdmins)
 | where ResultType == 0
 | where AuthenticationRequirement == @"singleFactorAuthentication"
 // when looking for single-factor authentication exclude the expected
-| where ResourceId !in (firstPartyIds, excludedResourceIds)
+| where ResourceIdentity !in (firstPartyIds, excludedResourceIds)
 | where AppDisplayName != @"Windows Sign In"
 | project-away OperationName, OperationVersion, Category, DurationMs, Resource, ResourceGroup, ProcessingTimeInMilliseconds
 ```
@@ -84,20 +85,21 @@ let CAPTargetGroup = materialize(ExposureGraphEdges
 | where TargetNodeName == "<GROUP_NAME>"
 | distinct SourceNodeName);
 SigninLogs
-| where ApplicationDisplayName == @"<AppDisplayName>"//ResourceId == @"<resourceId>"
+| where AppDisplayName == @"<AppDisplayName>"//ResourceIdentity == @"<resourceAppId>"
 | where ResultType == 0
 | where Identity in (CAPTargetGroup) and Identity !in (excludedUsers)
-| where NetworkLocationDetails !has "trustedNamedLocation"
 | extend DeviceDetail = parse_json(DeviceDetail)
 //# Specify expected Device Details
 | extend
-              IsCompliant = DeviceDetail.isCompliant,
-              IsManaged = DeviceDetail.isManaged,
-              TrustType = DeviceDetail.trustType
+              IsCompliant = coalesce(tobool(DeviceDetail.isCompliant), false),
+              IsManaged = coalesce(tobool(DeviceDetail.isManaged), false),
+              TrustType = tostring(DeviceDetail.trustType),
+              IsTrustedLocation = NetworkLocationDetails has "trustedNamedLocation"
 //# modify according to what is expected in your environment
-| where IsCompliant == true
-| where IsManaged == true              
-| where TrustType in ("Workplace", "AzureAD", "ServerAD")
+//# joined (company) devices report trustType as "Azure AD joined"/"Hybrid Azure AD joined" (or AzureAd/ServerAd); "Azure AD registered"/Workplace is personal/BYOD
+| extend IsCompanyDevice = IsCompliant and IsManaged and (TrustType has "joined" or TrustType in~ ("AzureAd", "ServerAd"))
+//# alert when EITHER requirement wasn't met: untrusted location OR not a company owned device
+| where not(IsTrustedLocation) or not(IsCompanyDevice)
 | project-away OperationName, OperationVersion, Category, DurationMs, Resource, ResourceGroup, ProcessingTimeInMilliseconds, DeviceDetail, NetworkLocationDetails
 ```
 
@@ -123,9 +125,8 @@ SigninLogs
 | where AuthenticationRequirement == @"singleFactorAuthentication"
 | where ConditionalAccessStatus == "notApplied"
 // when looking for single factor authentication exclude the expected
-| where ResourceId in (firstPartyIds, excludedResourceIds)
+| where ResourceIdentity !in (firstPartyIds, excludedResourceIds)
 | where AppDisplayName != @"Windows Sign In"
-| where ResourceTenantId == AADTenantId
 ```
 
 ## Final Thoughts

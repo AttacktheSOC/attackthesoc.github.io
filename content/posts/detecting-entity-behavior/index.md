@@ -6,6 +6,7 @@ tags = ["Detection", "KQL", "Sentinel", "User Behavior", "Entity Behavior", "UBA
 authors = ["Dylan Tenebruso"]
 description = "Exploring methods on developing custom User and Entity behavior detection ideas that work in our envrionment. Focusing on efficiency by ensuring our detection rules are specific and deliberate. Staying specific by utilizing log correlation and being deliberate by asking ourselves a simple question, why?"
 draft = false
+lastValidated = "2026-12-13"
 +++
 ##  Like Nailing Jell-o to a Wall
 In a poll I ran asking the community which detection domains could use more of their attention, User Behavior reigned supreme.
@@ -125,34 +126,53 @@ Finally, we're going to query the DeviceNetworkInfo table where the DeviceName =
 Let's write this out in KQL:
 
 ```SQL
-let domainName = ".domain.com"
+let domainName = ".domain.com"; // FQDN suffix your devices use in DeviceNetworkInfo.DeviceName
+let lookback = 1d;
 let kcl_added = materialize ( SecurityEvent
-// all DS object modified events where a value add operation took place
-| where EventID == 5136 and OperationType == @"%%14674"
+| where TimeGenerated > ago(lookback)
+// all DS object modified events that touch the KCL attribute
+| where EventID == 5136 and EventData has "msDS-KeyCredentialLink"
+| project TimeGenerated, Computer, EventData
 // now to parse out the EventData XML values to only pull writes to the KCL 
-| project EventData
 | extend EventDataXml = parse_xml(EventData)
 | extend DataElements = EventDataXml["EventData"]["Data"]
 | mv-expand DataElement = DataElements
 | extend Name = tostring(DataElement["@Name"]), Value = tostring(DataElement["#text"])
-| summarize bag = make_bag(bag_pack(Name, Value)) by EventData
+| summarize bag = make_bag(bag_pack(Name, Value)) by TimeGenerated, Computer, EventData
 | evaluate bag_unpack(bag)
-| extend AttributeLDAPDisplayName = column_ifexists('AttributeLDAPDisplayName','x'), OperationType = column_ifexists('OperationType','x'), SubjectLogonId = column_ifexists('SubjectLogonId','x')
-| project AttributeLDAPDisplayName, OperationType, SubjectLogonId
-// focus in on events related to the KCL attribute
-| where AttributeLDAPDisplayName == "msDS-KeyCredentialLink"
-| project SubjectLogonId);
+| extend AttributeLDAPDisplayName = tostring(column_ifexists('AttributeLDAPDisplayName','')), OperationType = tostring(column_ifexists('OperationType','')), ObjectClass = tostring(column_ifexists('ObjectClass','')), ObjectDN = tostring(column_ifexists('ObjectDN','')), SubjectUserName = tostring(column_ifexists('SubjectUserName','')), SubjectLogonId = tostring(column_ifexists('SubjectLogonId',''))
+// focus in on value adds (%%14674) to the KCL attribute of computer objects
+| where AttributeLDAPDisplayName == "msDS-KeyCredentialLink" and OperationType == "%%14674" and ObjectClass == "computer"
+// the computer object that was modified: CN=WS01,OU=...,DC=... -> ws01.domain.com
+| extend TargetComputer = tolower(strcat(extract(@"^CN=([^,]+)", 1, ObjectDN), domainName))
+| project KclTime = TimeGenerated, DC = Computer, SubjectUserName, SubjectLogonId, ObjectDN, TargetComputer);
 let correlateLogon = materialize ( SecurityEvent
+// a logon session can start before the KCL write, so look back a little further
+| where TimeGenerated > ago(lookback + 1d)
 // pull in the correlated logon event for the KCL modification
 | where EventID == 4624
-| where TargetLogonId in (kcl_added) // looking for the correlated logon events via the SubjectLogoId
-| project IpAddress, WorkstationName = tolower(strcat(WorkstationName, domainName)));
-DeviceNetworkInfo
-| join kind=inner correlateLogon on $left.DeviceName == $right.WorkstationName
-// check for any logons where the IP does not match any known IPs associated with the modified computer object; aka the Subject of the kcl modification
-| where IPAddresses !has IpAddress
-| summarize count() by TargetComputer = WorkstationName, AttackerIP = IpAddress
-| project-away count_
+| where Computer in ((kcl_added | distinct DC)) and TargetLogonId in ((kcl_added | distinct SubjectLogonId)) // looking for the correlated logon events via the SubjectLogonId
+| project LogonTime = TimeGenerated, DC = Computer, TargetLogonId, IpAddress = replace_string(IpAddress, "::ffff:", "")
+// local/console sessions on the DC have no usable source IP
+| where isnotempty(IpAddress) and IpAddress !in ("-", "::1", "127.0.0.1"));
+// every IP each device has reported, one row per device
+let deviceIps = DeviceNetworkInfo
+| where Timestamp > ago(30d)
+| mv-expand IpEntry = todynamic(IPAddresses)
+| extend IP = tostring(IpEntry.IPAddress)
+| where isnotempty(IP)
+| summarize KnownIPs = make_set(IP) by DeviceName = tolower(DeviceName);
+kcl_added
+// logon IDs are only unique per machine (and per boot), so match on the DC that logged both events
+| join kind=inner correlateLogon on $left.DC == $right.DC, $left.SubjectLogonId == $right.TargetLogonId
+// keep the most recent logon session that started before the write
+| where LogonTime <= KclTime
+| summarize arg_max(LogonTime, *) by KclTime, DC, SubjectLogonId, ObjectDN
+| join kind=leftouter deviceIps on $left.TargetComputer == $right.DeviceName
+// check for writes from an IP that was never associated with the modified computer object
+// (computers with no MDE network data are kept too, since we can't vouch for the source IP)
+| where isnull(KnownIPs) or not(set_has_element(KnownIPs, IpAddress))
+| project KclTime, DC, SubjectUserName, ObjectDN, TargetComputer, AttackerIP = IpAddress, KnownIPs
 ```
 
 {{< alert "github">}}

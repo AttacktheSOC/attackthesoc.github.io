@@ -6,6 +6,7 @@ tags = ["Defender XDR", "SOAR", "SOC", "optimization"]
 authors = ["Dylan Tenebruso"]
 description = "Explore ways of optimizing alerts to reduce false positives, leveraging built-in tools to streamline operations, and implementing features that boost productivity for a more efficient and effective SOC."
 draft = false
+lastValidated = "2026-12-13"
 +++
 Alright, so you got the blinky boxes and colorful dashboards showing data no one remembers why they wanted to see. You even puts emojis in all your KQL charts because you can. You're drooling at the sight of that "Enter prompt here.." bar and the budget is burning a hole in your pocket. 
 
@@ -49,10 +50,11 @@ Of course, you're free to adjust the query to your preference. Let's assume you 
 
 So then:
 ```SQL
-HuntingBookmark
+SecurityEvent // <-- swap in the critical table you want to monitor
 | where TimeGenerated > ago(4h)
-| summarize last_log = datetime_diff("second",now(), max(TimeGenerated))
-| where last_log >= 10800
+| summarize last_log = max(TimeGenerated)
+// summarize always returns one row: last_log is null when nothing arrived in the entire lookback, which is an outage too
+| where isnull(last_log) or datetime_diff("second", now(), last_log) >= 10800
 ```
 
 And then ensure you adjust the Query scheduling parameters to accommodate these changes:
@@ -160,7 +162,7 @@ For this example, let's assume this logic app is non-critical and runs once a da
 | -- | -- |
 | Threshold | Static |
 | Aggregation type | Total |
-| Operator | Less than or equal to |
+| Operator | Greater than |
 | Unit | Count |
 | Threshold | 1 |
 

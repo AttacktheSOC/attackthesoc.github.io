@@ -6,6 +6,7 @@ tags = ["Temporal Proximity", "mde", "xdr", "kql" ]
 authors = ["Dylan Tenebruso"]
 description = "Practical approach to temporal proximity via KQL to identify patterns and potential security incidents."
 draft = false
+lastValidated = "2026-12-13"
 +++
 
 Temporal Proximity in Information Security refers to the occurrence of two or more related events, similar or different in nature, within a specified time frame. This concept is essential for identifying patterns, correlations, and potential security incidents based on the timing and sequence of these events.
@@ -109,16 +110,19 @@ So we have our research, our conditions, and we have the function. Let's write o
 let susProcs = dynamic(["route.exe", "quser.exe", "curl.exe", "setspn.exe", "klist.exe"]);
 let events =
 DeviceProcessEvents
-| where ProcessVersionInfoOriginalFileName in (susProcs)
-| project DeviceName, Timestamp, FileName;
+// --OriginalFileName casing varies (e.g. ROUTE.EXE), so match case-insensitively
+| where ProcessVersionInfoOriginalFileName in~ (susProcs)
+| extend OriginalName = tolower(ProcessVersionInfoOriginalFileName)
+| project DeviceName, Timestamp, FileName, OriginalName;
 events
 // --lets serialize the events by DeviceName first and then by timestamp
-| sort by DeviceName, Timestamp asc 
-// --Create session IDs collecting events within a 5 minute window of the first event or the previous event of the same session and matching device name
+| sort by DeviceName asc, Timestamp asc
+// --Create session IDs: a new session starts when an event is 5+ minutes from the session's first event, 5+ minutes from the previous event, or on a different device
 | extend EventSessionId = row_window_session(Timestamp, 5m, 5m, DeviceName != prev(DeviceName))
-| summarize EventCount = dcount(FileName), Binaries = make_set(FileName), MinTimestamp = min(Timestamp), MaxTimestamp = max(Timestamp) by DeviceName, EventSessionId
+// --count distinct tools by their original name so renamed copies of the same binary aren't double counted
+| summarize EventCount = dcount(OriginalName), Binaries = make_set(FileName), MinTimestamp = min(Timestamp), MaxTimestamp = max(Timestamp) by DeviceName, EventSessionId
 | where EventCount >= 3
-| order by DeviceName, MinTimestamp asc
+| order by DeviceName asc, MinTimestamp asc
 ```
 {{< alert "github">}}
 You can find [this KQL detection](https://github.com/AttacktheSOC/Azure-SecOps/blob/35b291772454457d28053497019a582941b57b40/KQL/Endpoint/AbnormalRateInterestingCommands.kql) and more at [GitHub - AttacktheSOC: Azure-SecOps](https://github.com/AttacktheSOC/Azure-SecOps)

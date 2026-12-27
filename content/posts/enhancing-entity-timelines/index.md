@@ -6,6 +6,7 @@ draft = false
 tags = ['sentinel', 'xdr', 'secops']
 categories = ['Azure']
 authors = ['Dylan Tenebruso']
+lastValidated = "2026-12-13"
 +++
 With the recent release of the Microsoft unified security operations platform in the Defender portal which is the integration of Microsoft Sentinel and Microsoft Defender XDR, there has been A LOT to take in. Both mentally and technologically. All the new features and settings to take advantage of has been overwhelming in a really good way!
 
@@ -67,8 +68,8 @@ Keep a few things in mind here from the MS Docs:
 Let's go ahead and craft our query using an identifier (though "strong" is preferred). I'll simplify the query but please extrapolate and expand your own query to include whatever you want to get in front of your analysts
 ```SQL
 OktaSSO
-| where alternadeId =~ {{UPNSuffix}} //you can add the *Available identifiers* from the list below into your query
-| where outcome_result_s =~ "SUCCESS" and (eventType_s =~ "app.oauth2.client.privelege.grant" or eventType_s =~ "user.account.privilege.grant")
+| where actor_alternateId_s =~ strcat('{{Account_Name}}', "@", '{{Account_UPNSuffix}}') //you can add the *Available identifiers* from the list below into your query
+| where outcome_result_s =~ "SUCCESS" and (eventType_s =~ "app.oauth2.client.privilege.grant" or eventType_s =~ "user.account.privilege.grant")
 | extend target = parse_json(target_s)
 | mv-apply target on ( project target.displayName )
 | project TimeGenerated, ActorDisplayName = actor_displayName_s, TargetDisplayName = target_displayName, ActorIPAddr = client_ipAddress_s, displayMessage_s
@@ -77,7 +78,7 @@ OktaSSO
 For this next part let's make sure we give the analyst that high-quality and digestable data
  - Again, we can use the *Available identifiers* but we can also use the outputs from our query in the same formatting style!
  ```html
- {{ActorDisplayName}} performed a {{displayMessage_s}} on {{TargetDisplayName}} via {{ActorIPaddr}}
+ {{ActorDisplayName}} performed a {{displayMessage_s}} on {{TargetDisplayName}} via {{ActorIPAddr}}
  ```
  {{< typeit 
   speed=85

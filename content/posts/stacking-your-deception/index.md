@@ -8,6 +8,10 @@ authors = ["Dylan Tenebruso"]
 description = "Exploring the idea of taking two amazing Deception toolsets and stacking them for unlimited potential and reach within your network."
 draft = false
 +++
+{{< alert >}}
+**Deprecated:** Microsoft has since deprecated and removed the deception capability from Defender for Endpoint, so the MDE deception steps in this post no longer work.
+{{< /alert >}}
+
 {{< badge>}}Updated{{< /badge>}}
 {{< alert "edit">}}
 Changelog: corrected Path for custom lures
