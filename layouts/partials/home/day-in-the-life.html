@@ -1,0 +1,29 @@
+{{/*
+  Separate homepage spotlight block for the "Day in the Life" interview series.
+  Only renders once at least one non-draft entry exists under
+  content/day-in-the-life/, keeping technical posts in the main Recent feed.
+*/}}
+{{ $entries := (where .Site.RegularPages "Section" "day-in-the-life").ByDate.Reverse }}
+{{ if gt (len $entries) 0 }}
+  <section class="mt-12 pt-8 border-t border-neutral-300/80 dark:border-neutral-600/80">
+    <h2 class="mt-0 text-2xl font-extrabold mb-2">Day in the Life</h2>
+    <p class="text-base text-neutral-500 dark:text-neutral-400 mb-8">
+      Unfiltered stories, weekend lab simulations, and career pivots from practitioners across infosec.
+    </p>
+
+    <div class="w-full grid gap-4 sm:grid-cols-2 md:grid-cols-3">
+      {{ range first 3 $entries }}
+        {{ partial "article-link/card.html" . }}
+      {{ end }}
+    </div>
+
+    <div class="mt-10 flex justify-center">
+      <a href="{{ "/day-in-the-life/" | relLangURL }}">
+        <button
+          class="bg-transparent hover:text-primary-500 prose dark:prose-invert font-semibold py-2 px-4 border border-primary-500 hover:border-transparent rounded">
+          Explore Day in the Life
+        </button>
+      </a>
+    </div>
+  </section>
+{{ end }}

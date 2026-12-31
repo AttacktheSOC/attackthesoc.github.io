@@ -1,0 +1,23 @@
+{{/*
+  Override of Blowfish v3 layouts/index.html
+  Customization: adds a separate "Day in the Life" spotlight section below the
+  main Recent technical posts list so new interviews appear on the homepage
+  without crowding out technical blog posts. Everything else is verbatim from
+  the theme; re-check on Blowfish upgrades.
+*/}}
+{{ define "main" }}
+  {{ if .Site.Params.homepage.layoutSwitcher | default false }}
+    {{ partial "home/layout-switcher.html" . }}
+  {{ else }}
+    {{ $partial := print "home/" .Site.Params.homepage.layout ".html" }}
+    {{ if templates.Exists ( printf "partials/%s" $partial ) }}
+      {{ partial $partial . }}
+    {{ else }}
+      {{ partial "home/profile.html" . }}
+    {{ end }}
+  {{ end }}
+  <section>
+    {{ partial "recent-articles/main.html" . }}
+  </section>
+  {{ partial "home/day-in-the-life.html" . }}
+{{ end }}

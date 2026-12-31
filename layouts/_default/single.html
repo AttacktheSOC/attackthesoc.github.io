@@ -1,8 +1,11 @@
 {{/*
   Override of Blowfish v3 layouts/_default/single.html
-  Customization: full-width articles — max-w-prose / max-w-full -> max-w-fit
-  on the header (#single_header), the body <section>, and .article-content.
-  Also renders a "Last validated" line from the lastValidated front matter param.
+  Customizations:
+  1. Full-width articles — max-w-prose / max-w-full -> max-w-fit on the header
+     (#single_header), the body <section>, and .article-content.
+  2. Renders a "Last validated" line from the lastValidated front matter param.
+  3. Renders optional [guest] attribution/socials card via partials/guest-card.html
+     and honors explicit `showAuthor = false` in page front matter.
   Everything else is verbatim from the theme; re-check on Blowfish upgrades.
 */}}
 {{ define "main" }}
@@ -89,6 +92,9 @@
             </strong>
           {{ end }}
         </div>
+        {{ with .Params.guest }}
+          {{ partial "guest-card.html" (dict "page" $ "guest" .) }}
+        {{ end }}
         {{ if (.Params.showAuthorBottom | default (site.Params.article.showAuthorBottom | default false)) }}
           {{ template "SingleAuthor" . }}
         {{ end }}
@@ -139,7 +145,11 @@
       {{- end -}}
     {{ end }}
   {{ else }}
-    {{ if .Params.showAuthor | default (site.Params.article.showAuthor | default true) }}
+    {{ $renderAuthor := site.Params.article.showAuthor | default true }}
+    {{ if isset .Params "showauthor" }}
+      {{ $renderAuthor = .Params.showAuthor }}
+    {{ end }}
+    {{ if $renderAuthor }}
       {{ $showAuthor = 1 }}
       {{ partial "author.html" . }}
     {{ end }}
