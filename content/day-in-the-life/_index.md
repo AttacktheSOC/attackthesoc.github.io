@@ -1,13 +1,7 @@
 +++
 title = "Day in the Life"
 description = "Unfiltered interviews with information security practitioners across the industry — from SOC analysts and DFIR investigators to GRC administrators and security leaders."
-cardView = true
 cardViewScreenWidth = false
-groupByYear = false
-showSummary = true
-showDate = false
-showReadingTime = false
-showWordCount = false
 +++
 
 Job descriptions rarely tell you what an information security role actually *feels* like on a Tuesday morning — and entry-level postings love asking for experience you can't get without already having the title.

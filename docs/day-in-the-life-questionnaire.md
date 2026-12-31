@@ -4,7 +4,7 @@
 > Copy these prompts into your Google Form or send directly to invited guests.
 >
 > **How to publish a completed entry:**
-> 1. Run `hugo new day-in-the-life/<role-slug>` (creates `content/day-in-the-life/<role-slug>/index.md`).
+> 1. Run `hugo new content day-in-the-life/<role-slug>` (creates `content/day-in-the-life/<role-slug>/index.md`).
 > 2. Drop the guest's photo (or a fallback image) into `content/day-in-the-life/<role-slug>/feature.jpg` (or `.png`) for the card grid.
 > 3. Fill in `[guest]` and `[guest.socials]` in front matter (leave blank to omit — works cleanly for anonymous contributors too).
 > 4. Set `draft = false` when ready to publish.

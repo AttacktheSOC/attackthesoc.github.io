@@ -10,6 +10,8 @@ showAuthorBottom = false
 
 # Card image: drop a guest headshot or fallback image named `feature.jpg` / `feature.png`
 # in this post's folder so Blowfish renders it on the grid and homepage cards.
+# Tip: if using a portrait headshot and the card crops the top of the head, uncomment:
+# imagePositionFeature = "50% 20%"
 #
 # Guest attribution & optional socials (rendered at the bottom of the post).
 # Leave any field blank ("") to omit it cleanly (works for anonymous guests too).
@@ -31,7 +33,9 @@ showAuthorBottom = false
     email = ""
 +++
 
-<!-- Short 1-2 sentence editorial intro setting up the guest's role and what readers will take away. -->
+<!-- Write a 1-2 sentence intro here. Keep the `more` divider right below it so grid cards show ONLY this clean summary (not the Role Character Sheet table). -->
+
+<!--more-->
 
 ## Role Character Sheet
 

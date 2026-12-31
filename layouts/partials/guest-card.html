@@ -2,21 +2,62 @@
   Renders an optional guest attribution + socials card at the bottom of
   "Day in the Life" interview posts when frontmatter includes a [guest] table.
   All fields (including image and socials) are optional so anonymous entries
-  or guests without socials render cleanly.
+  or guests without socials render cleanly — and an all-blank [guest] block
+  renders nothing at all.
 */}}
 {{ $page := .page }}
 {{ $guest := .guest }}
 {{ $disableImageOptimization := site.Params.disableImageOptimization | default false }}
 
-{{ $hasAnyContent := or $guest.name $guest.role $guest.bio $guest.socials }}
+{{ $name := strings.TrimSpace ($guest.name | default "") }}
+{{ $role := strings.TrimSpace ($guest.role | default "") }}
+{{ $org := strings.TrimSpace ($guest.org | default "") }}
+{{ $bio := strings.TrimSpace ($guest.bio | default "") }}
+{{ $image := strings.TrimSpace ($guest.image | default "") }}
+
+{{/* Collect only non-empty social links in a deterministic order */}}
+{{ $links := slice }}
+{{ with $guest.socials }}
+  {{ $socialOrder := slice "linkedin" "github" "bluesky" "x-twitter" "twitter" "mastodon" "youtube" "medium" "substack" "reddit" "discord" "twitch" "instagram" "website" "blog" "email" }}
+  {{ range $key := $socialOrder }}
+    {{ with index $guest.socials $key }}
+      {{ $trimmed := strings.TrimSpace . }}
+      {{ if ne $trimmed "" }}
+        {{ $links = $links | append (dict "key" $key "url" $trimmed) }}
+      {{ end }}
+    {{ end }}
+  {{ end }}
+{{ end }}
+
+{{ $hasAnyContent := or $name $role $org $bio $image (gt (len $links) 0) }}
 {{ if $hasAnyContent }}
+  {{ $labelMap := dict
+    "linkedin" "LinkedIn"
+    "github" "GitHub"
+    "bluesky" "Bluesky"
+    "x-twitter" "X / Twitter"
+    "twitter" "Twitter"
+    "mastodon" "Mastodon"
+    "youtube" "YouTube"
+    "medium" "Medium"
+    "substack" "Substack"
+    "reddit" "Reddit"
+    "discord" "Discord"
+    "twitch" "Twitch"
+    "instagram" "Instagram"
+    "website" "Website"
+    "blog" "Blog"
+    "email" "Email"
+  }}
   <div
     class="not-prose mt-4 mb-10 rounded-lg border border-neutral-300/80 bg-white/60 p-4 backdrop-blur-xl dark:border-neutral-600/80 dark:bg-neutral-900/50">
     <div class="flex author author-extra">
-      {{ with $guest.image }}
+      {{ with $image }}
         {{ $guestImage := "" }}
         {{ if or (hasPrefix . "http://") (hasPrefix . "https://") }}
-          {{ $guestImage = resources.GetRemote . }}
+          {{ with try (resources.GetRemote .) }}
+            {{ with .Value }}{{ $guestImage = . }}{{ end }}
+          {{ end }}
         {{ else }}
           {{ $guestImage = $page.Resources.Get . }}
           {{ if not $guestImage }}
@@ -24,16 +65,18 @@
           {{ end }}
         {{ end }}
         {{ if $guestImage }}
-          {{ $final := $guestImage }}
+          {{ $finalURL := $guestImage.RelPermalink }}
           {{ if not (or $disableImageOptimization (eq $guestImage.MediaType.SubType "svg")) }}
-            {{ $final = $guestImage.Fill "192x192" }}
+            {{ with try ($guestImage.Fill "192x192") }}
+              {{ with .Value }}{{ $finalURL = .RelPermalink }}{{ end }}
+            {{ end }}
           {{ end }}
           <img
-            class="!mt-0 !mb-0 h-24 w-24 rounded-full object-cover me-4 flex-none"
+            class="nozoom !mt-0 !mb-0 h-24 w-24 rounded-full object-cover me-4 flex-none"
             width="96"
             height="96"
-            alt="{{ $guest.name | default "Featured Guest" }}"
-            src="{{ $final.RelPermalink }}" />
+            alt="{{ $name | default "Featured Guest" }}"
+            src="{{ $finalURL }}" />
         {{ end }}
       {{ end }}
       <div class="place-self-center">
@@ -41,72 +84,56 @@
           Featured Guest
         </div>
         <div class="font-semibold leading-6 text-neutral-800 dark:text-neutral-200">
-          {{ $guest.name | default "Anonymous" | markdownify | emojify }}
+          {{ $name | default "Anonymous" | markdownify | emojify }}
         </div>
-        {{ if or $guest.role $guest.org }}
+        {{ if or $role $org }}
           <div class="text-sm text-neutral-600 dark:text-neutral-400">
-            {{- with $guest.role }}{{ . }}{{ end -}}
-            {{- if and $guest.role $guest.org }} · {{ end -}}
-            {{- with $guest.org }}{{ . }}{{ end -}}
+            {{- with $role }}{{ . }}{{ end -}}
+            {{- if and $role $org }} · {{ end -}}
+            {{- with $org }}{{ . }}{{ end -}}
           </div>
         {{ end }}
-        {{ with $guest.bio }}
+        {{ with $bio }}
           <div class="mt-1 text-sm text-neutral-700 dark:text-neutral-400">
             {{ . | markdownify }}
           </div>
         {{ end }}
 
-        {{/* Social links — only render keys with non-empty values in deterministic order */}}
-        {{ with $guest.socials }}
-          {{ $socialOrder := slice "linkedin" "github" "bluesky" "x-twitter" "twitter" "mastodon" "youtube" "medium" "substack" "reddit" "discord" "twitch" "instagram" "website" "blog" "email" }}
-          {{ $links := slice }}
-          {{ range $key := $socialOrder }}
-            {{ with index $guest.socials $key }}
-              {{ if ne (strings.TrimSpace .) "" }}
-                {{ $links = $links | append (dict "key" $key "url" (strings.TrimSpace .)) }}
-              {{ end }}
-            {{ end }}
-          {{ end }}
-          {{ if gt (len $links) 0 }}
-            <div class="mt-2 text-2xl sm:text-lg">
-              <div class="flex flex-wrap text-neutral-500 dark:text-neutral-400 space-x-2">
-                {{ range $links }}
-                  {{ $key := .key }}
-                  {{ $url := .url }}
-                  {{ $icon := $key }}
-                  {{ $label := $key | title }}
-                  {{ if eq $key "website" }}
-                    {{ $icon = "globe" }}
-                    {{ $label = "Website" }}
-                  {{ else if eq $key "blog" }}
-                    {{ $icon = "link" }}
-                    {{ $label = "Blog" }}
-                  {{ else if eq $key "x-twitter" }}
-                    {{ $label = "X / Twitter" }}
-                  {{ end }}
-                  {{ $isEmail := eq $key "email" }}
-                  {{ $emailHref := $url }}
-                  {{ if and $isEmail (not (hasPrefix $emailHref "mailto:")) }}
-                    {{ $emailHref = printf "mailto:%s" $emailHref }}
-                  {{ end }}
-                  <a
-                    class="{{ cond $isEmail "email-link" "" }} hover:text-primary-700 dark:hover:text-primary-400"
-                    href="{{ cond $isEmail "#" ($url | safeURL) }}"
-                    {{ if $isEmail }}
-                      data-email="{{ $emailHref | base64Encode }}" data-subject="Attack the SOC — Day in the Life"
-                    {{ end }}
-                    target="_blank"
-                    aria-label="{{ $label }}"
-                    title="{{ $label }}"
-                    rel="me noopener noreferrer">
-                    <span class="inline-block align-text-bottom">
-                      {{ partial "icon.html" $icon }}
-                    </span>
-                  </a>
+        {{ if gt (len $links) 0 }}
+          <div class="mt-2 text-2xl sm:text-lg">
+            <div class="flex flex-wrap text-neutral-500 dark:text-neutral-400 space-x-2">
+              {{ range $links }}
+                {{ $key := .key }}
+                {{ $url := .url }}
+                {{ $icon := $key }}
+                {{ $label := index $labelMap $key | default ($key | title) }}
+                {{ if eq $key "website" }}
+                  {{ $icon = "globe" }}
+                {{ else if eq $key "blog" }}
+                  {{ $icon = "link" }}
                 {{ end }}
-              </div>
+                {{ $isEmail := eq $key "email" }}
+                {{ $emailHref := $url }}
+                {{ if and $isEmail (not (hasPrefix (lower $emailHref) "mailto:")) }}
+                  {{ $emailHref = printf "mailto:%s" $emailHref }}
+                {{ end }}
+                <a
+                  class="{{ cond $isEmail "email-link" "" }} hover:text-primary-700 dark:hover:text-primary-400"
+                  href="{{ cond $isEmail "#" ($url | safeURL) }}"
+                  {{ if $isEmail }}
+                    data-email="{{ $emailHref | base64Encode }}" data-subject="Attack the SOC — Day in the Life"
+                  {{ end }}
+                  target="_blank"
+                  aria-label="{{ $label }}"
+                  title="{{ $label }}"
+                  rel="me noopener noreferrer">
+                  <span class="inline-block align-text-bottom">
+                    {{ partial "icon.html" $icon }}
+                  </span>
+                </a>
+              {{ end }}
             </div>
-          {{ end }}
+          </div>
         {{ end }}
       </div>
     </div>
