@@ -1,8 +1,11 @@
 {{/*
   Override of Blowfish v3 layouts/_default/single.html
-  Customization: full-width articles — max-w-prose / max-w-full -> max-w-fit
-  on the header (#single_header), the body <section>, and .article-content.
-  Also renders a "Last validated" line from the lastValidated front matter param.
+  Customizations:
+  1. Full-width articles — max-w-prose / max-w-full -> max-w-fit on the header
+     (#single_header), the body <section>, and .article-content.
+  2. Renders a "Last validated" line from the lastValidated front matter param.
+  3. Renders optional [guest] attribution/socials card via partials/guest-card.html
+     and honors explicit `showAuthor = false` in page front matter.
   Everything else is verbatim from the theme; re-check on Blowfish upgrades.
 */}}
 {{ define "main" }}
@@ -44,7 +47,11 @@
           Last validated: <time datetime="{{ $validated | time.Format "2006-01-02" }}">{{ partial "functions/date.html" $validated }}</time>
         </div>
       {{ end }}
-      {{ if not (.Params.showAuthorBottom | default (site.Params.article.showAuthorBottom | default false)) }}
+      {{ $showAuthorBottom := site.Params.article.showAuthorBottom | default false }}
+      {{ if isset .Params "showauthorbottom" }}
+        {{ $showAuthorBottom = .Params.showAuthorBottom }}
+      {{ end }}
+      {{ if not $showAuthorBottom }}
         {{ template "SingleAuthor" . }}
       {{ end }}
     </header>
@@ -89,7 +96,14 @@
             </strong>
           {{ end }}
         </div>
-        {{ if (.Params.showAuthorBottom | default (site.Params.article.showAuthorBottom | default false)) }}
+        {{ with .Params.guest }}
+          {{ partial "guest-card.html" (dict "page" $ "guest" .) }}
+        {{ end }}
+        {{ $showAuthorBottomBody := site.Params.article.showAuthorBottom | default false }}
+        {{ if isset .Params "showauthorbottom" }}
+          {{ $showAuthorBottomBody = .Params.showAuthorBottom }}
+        {{ end }}
+        {{ if $showAuthorBottomBody }}
           {{ template "SingleAuthor" . }}
         {{ end }}
         {{ partial "series/series-closed.html" . }}
@@ -112,7 +126,10 @@
   {{ $baseURL := site.BaseURL }}
   {{ $taxonomyLink := 0 }}
   {{ $showAuthor := 0 }}
-  {{ $isAuthorBottom := (.Params.showAuthorBottom | default ( site.Params.article.showAuthorBottom | default false)) }}
+  {{ $isAuthorBottom := site.Params.article.showAuthorBottom | default false }}
+  {{ if isset .Params "showauthorbottom" }}
+    {{ $isAuthorBottom = .Params.showAuthorBottom }}
+  {{ end }}
 
   {{ if not (strings.HasSuffix $baseURL "/") }}
     {{ $baseURL = delimit (slice $baseURL "/") "" }}
@@ -139,7 +156,14 @@
       {{- end -}}
     {{ end }}
   {{ else }}
-    {{ if .Params.showAuthor | default (site.Params.article.showAuthor | default true) }}
+    {{ $renderAuthor := true }}
+    {{ if isset site.Params.article "showauthor" }}
+      {{ $renderAuthor = site.Params.article.showAuthor }}
+    {{ end }}
+    {{ if isset .Params "showauthor" }}
+      {{ $renderAuthor = .Params.showAuthor }}
+    {{ end }}
+    {{ if $renderAuthor }}
       {{ $showAuthor = 1 }}
       {{ partial "author.html" . }}
     {{ end }}

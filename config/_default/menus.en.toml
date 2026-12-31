@@ -16,6 +16,11 @@
   weight = 10
 
 [[main]]
+  name = "Day in the Life"
+  pageRef = "day-in-the-life"
+  weight = 15
+
+[[main]]
   name = "AboutMe()"
   pageRef = "about.md"
   weight = 20
