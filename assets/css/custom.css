@@ -1,0 +1,5 @@
+
+/* Lets long function names in titles wrap on phones */
+h1 {
+  overflow-wrap: anywhere;
+}
